@@ -18,3 +18,5 @@ pip install lolcat
 pip install figlet
 
 git clone https://github.com/moshiurrahmantkd/MH-BANNER.git
+
+bash install.sh
