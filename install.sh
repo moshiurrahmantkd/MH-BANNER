@@ -6,6 +6,31 @@ seed=$(( (RANDOM % 250) + 1 ))
 figlet -f standard "MH BANNER" | lolcat -f -S "$seed" 2>/dev/null || figlet -f standard "MH BANNER"
 echo ""
 
+# Helper: read password showing '*' per character (with Backspace support)
+read_pass_star() {
+  local prompt="$1"
+  local var_name="$2"
+  local pass=""
+  local ch=""
+
+  printf "%s" "$prompt"
+  while IFS= read -rsn1 ch; do
+    if [[ "$ch" == $'\0' || "$ch" == $'\n' || "$ch" == $'\r' ]]; then
+      break
+    elif [[ "$ch" == $'\177' || "$ch" == $'\b' ]]; then
+      if [ -n "$pass" ]; then
+        pass="${pass%?}"
+        printf "\b \b"
+      fi
+    else
+      pass+="$ch"
+      printf "*"
+    fi
+  done
+  printf "\n"
+  printf -v "$var_name" "%s" "$pass"
+}
+
 # 1. Banner name
 read -rp "Enter your banner name: " banner_name
 [ -z "$banner_name" ] && banner_name="MH MOSHIUR"
@@ -20,8 +45,7 @@ echo "--- Setup Login Lock ---" | lolcat -f 2>/dev/null || echo "--- Setup Login
 read -rp "Set login username: " login_user
 [ -z "$login_user" ] && login_user="admin"
 
-read -rsp "Set login password: " login_pass
-echo ""
+read_pass_star "Set login password: " login_pass
 [ -z "$login_pass" ] && login_pass="1234"
 
 if [ -f "$HOME/.bashrc" ]; then
@@ -39,73 +63,88 @@ trap '' INT TSTP
 REQ_USER="__LOGIN_USER__"
 REQ_HASH="__PASS_HASH__"
 
-mh_center_lines() {
-  local cols="${COLUMNS:-$(tput cols 2>/dev/null || echo 50)}"
-  while IFS= read -r line; do
-    local len=${#line}
-    local pad=$(( (cols - len) / 2 ))
-    (( pad < 0 )) && pad=0
-    printf "%*s%s\n" "$pad" "" "$line"
+mh_read_pass_star() {
+  local prompt="$1"
+  local var_name="$2"
+  local pass=""
+  local ch=""
+
+  printf "%s" "$prompt"
+  while IFS= read -rsn1 ch; do
+    if [[ "$ch" == $'\0' || "$ch" == $'\n' || "$ch" == $'\r' ]]; then
+      break
+    elif [[ "$ch" == $'\177' || "$ch" == $'\b' ]]; then
+      if [ -n "$pass" ]; then
+        pass="${pass%?}"
+        printf "\b \b"
+      fi
+    else
+      pass+="$ch"
+      printf "*"
+    fi
   done
+  printf "\n"
+  printf -v "$var_name" "%s" "$pass"
 }
 
-mh_show_skull() {
+mh_show_logo() {
   clear
-  local seed=$(( (RANDOM % 250) + 1 ))
-  local cols="${COLUMNS:-$(tput cols 2>/dev/null || echo 50)}"
+  local cols="${COLUMNS:-$(tput cols 2>/dev/null || echo 48)}"
 
-  local skull
-  skull=$(cat << 'SKULL'
-      ______
-   .-'      '-.
-  /            \
- |              |
- |,  .-.  .-.  ,|
- | )(_o/  \o_)( |
- |/     /\     \|
- (_     ^^     _)
-  \__|IIIIII|__/
-   | \IIIIII/ |
-   \          /
-    `--------`
-SKULL
-)
+  local c_border="\e[1;36m"
+  local c_core="\e[1;32m"
+  local c_eq="\e[1;33m"
+  local c_txt="\e[1;35m"
+  local c_rst="\e[0m"
 
-  local credit_text="CREATED BY MH MOSHIUR"
-  local credit_inner=" ${credit_text} "
-  local max_w=$(( cols > 48 ? 48 : cols ))
-  local rem=$(( max_w - ${#credit_inner} ))
-  (( rem < 4 )) && rem=4
-  local left_eq=$(( rem / 2 ))
-  local right_eq=$(( rem - left_eq ))
-  local credit_line
-  credit_line="$(printf '=%.0s' $(seq 1 "$left_eq"))${credit_inner}$(printf '=%.0s' $(seq 1 "$right_eq"))"
+  local logo_lines=(
+    "+=========================+"
+    "|   [ MH // CYBERNET ]    |"
+    "|     .---.  .---.        |"
+    "|    /      \/     \\       |"
+    "|    |  [ROOT-GATE] |       |"
+    "|    \\     /\      /       |"
+    "|     '---'  '---'        |"
+    "|   LOCKDOWN PROTOCOL     |"
+    "+=========================+"
+  )
 
-  local block
-  block=$(printf "%s\n%s\n" "$(printf "%s\n" "$skull" | mh_center_lines)" "$(printf "%s\n" "$credit_line" | mh_center_lines)")
+  for line in "${logo_lines[@]}"; do
+    local pad=$(( (cols - ${#line}) / 2 ))
+    (( pad < 0 )) && pad=0
+    printf "%*s${c_border}%s${c_rst}\n" "$pad" "" "$line"
+  done
 
-  printf "%s\n" "$block" | lolcat -f -S "$seed" 2>/dev/null || printf "%s\n" "$block"
   echo ""
-  printf "%s\n" "[ PLEASE LOGIN FIRST ]" | mh_center_lines | lolcat -f -S "$seed" 2>/dev/null || printf "%s\n" "[ PLEASE LOGIN FIRST ]" | mh_center_lines
-  echo ""
+
+  local credit="CREATED BY MH MOSHIUR"
+  local credit_line="====== ${credit} ======"
+  local c_pad=$(( (cols - ${#credit_line}) / 2 ))
+  (( c_pad < 0 )) && c_pad=0
+  printf "%*s${c_eq}%s${c_rst}\n\n" "$c_pad" "" "$credit_line"
+
+  local msg="[ PLEASE LOGIN FIRST ]"
+  local m_pad=$(( (cols - ${#msg}) / 2 ))
+  (( m_pad < 0 )) && m_pad=0
+  printf "%*s${c_txt}%s${c_rst}\n\n" "$m_pad" "" "$msg"
 }
 
 while true; do
-  mh_show_skull
+  mh_show_logo
   read -rp "  Username: " in_user
-  read -rsp "  Password: " in_pass
   echo ""
+  mh_read_pass_star "  Password: " in_pass
 
   in_hash=$(printf "%s" "$in_pass" | sha256sum | awk '{print $1}')
 
   if [ "$in_user" = "$REQ_USER" ] && [ "$in_hash" = "$REQ_HASH" ]; then
     echo ""
-    echo "  Login Successful!" | lolcat -f 2>/dev/null || echo "  Login Successful!"
+    echo -e "  \e[1;32mACCESS GRANTED\e[0m"
     sleep 0.6
     break
   else
     echo ""
-    echo -e "  \e[1;31mAccess Denied! Wrong username or password.\e[0m"
+    echo -e "  \e[1;31mACCESS DENIED! Wrong username or password.\e[0m"
     sleep 1.2
   fi
 done
@@ -174,4 +213,4 @@ sed -i "s|__USER_NAME__|${safe_user}|g" "$HOME/.bashrc"
 
 echo ""
 echo "Setup complete!" | lolcat -f 2>/dev/null || echo "Setup complete!"
-echo "Type 'exit' and reopen Termux to test Skull Login + Banner."
+echo "Type 'exit' and reopen Termux to test Cyber Gate + Banner."
