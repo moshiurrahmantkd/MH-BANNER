@@ -1,14 +1,14 @@
 #!/data/data/com.termux/files/usr/bin/bash
 
-clear
-
-echo "pkg install termux-api "
-
-clear
-
-seed=$(( (RANDOM % 250) + 1 ))
-figlet -f standard "MH BANNER" | lolcat -f -S "$seed" 2>/dev/null || figlet -f standard "MH BANNER"
-echo ""
+# Helper: detect terminal width safely
+get_cols() {
+  local c
+  c=$(tput cols 2>/dev/null)
+  if [ -z "$c" ] || [ "$c" -lt 20 ]; then
+    c="${COLUMNS:-48}"
+  fi
+  echo "$c"
+}
 
 # Helper: read password showing '*' per character (with Backspace support)
 read_pass_star() {
@@ -34,6 +34,13 @@ read_pass_star() {
   printf "\n"
   printf -v "$var_name" "%s" "$pass"
 }
+
+clear
+
+cols=$(get_cols)
+seed=$(( (RANDOM % 250) + 1 ))
+figlet -f standard -w "$cols" -c "MH BANNER" | lolcat -f -S "$seed" 2>/dev/null || figlet -f standard -w "$cols" -c "MH BANNER"
+echo ""
 
 # 1. Banner name
 read -rp "Enter your banner name: " banner_name
@@ -68,6 +75,15 @@ REQ_USER="__LOGIN_USER__"
 REQ_HASH="__PASS_HASH__"
 LOGIN_SEED=$(( (RANDOM % 250) + 1 ))
 
+mh_get_cols() {
+  local c
+  c=$(tput cols 2>/dev/null)
+  if [ -z "$c" ] || [ "$c" -lt 20 ]; then
+    c="${COLUMNS:-48}"
+  fi
+  echo "$c"
+}
+
 mh_read_pass_star() {
   local prompt="$1"
   local var_name="$2"
@@ -94,12 +110,12 @@ mh_read_pass_star() {
 
 mh_speak_robotic() {
   local text="$1"
-  if command -v termux-tts-speak >/dev/null 2>&1; then
-    termux-tts-speak -p 0.55 -r 0.85 "$text" >/dev/null 2>&1 &
-  elif command -v espeak-ng >/dev/null 2>&1; then
+  if command -v espeak-ng >/dev/null 2>&1; then
     espeak-ng -v en-us -p 25 -s 125 "$text" >/dev/null 2>&1 &
   elif command -v espeak >/dev/null 2>&1; then
     espeak -v en-us -p 25 -s 125 "$text" >/dev/null 2>&1 &
+  elif command -v termux-tts-speak >/dev/null 2>&1; then
+    termux-tts-speak -p 0.55 -r 0.85 "$text" >/dev/null 2>&1 &
   fi
 }
 
@@ -109,7 +125,8 @@ mh_lolcat() {
 
 mh_show_logo() {
   clear
-  local cols="${COLUMNS:-$(tput cols 2>/dev/null || echo 48)}"
+  local cols
+  cols=$(mh_get_cols)
   local gate_block=""
 
   local logo_lines=(
@@ -117,7 +134,7 @@ mh_show_logo() {
     "|   [ MH // CYBERNET ]    |"
     "|     .---.  .---.        |"
     "|    /     \\/     \\       |"
-    "|    |  [ROOT-GATE] |       |"
+    "|    |  [ROOT-GATE] |     |"
     "|    \\     /\\     /       |"
     "|     '---'  '---'        |"
     "|   LOCKDOWN PROTOCOL     |"
@@ -133,7 +150,16 @@ mh_show_logo() {
   gate_block+=$'\n'
 
   local credit="CREATED BY MH MOSHIUR"
-  local credit_line="====== ${credit} ======"
+  local credit_inner=" ${credit} "
+  local target_w=$(( cols > 40 ? cols - 4 : cols ))
+  (( target_w > 50 )) && target_w=50
+  local rem=$(( target_w - ${#credit_inner} ))
+  (( rem < 4 )) && rem=4
+  local left_eq=$(( rem / 2 ))
+  local right_eq=$(( rem - left_eq ))
+  local credit_line
+  credit_line="$(printf '=%.0s' $(seq 1 "$left_eq"))${credit_inner}$(printf '=%.0s' $(seq 1 "$right_eq"))"
+
   local c_pad=$(( (cols - ${#credit_line}) / 2 ))
   (( c_pad < 0 )) && c_pad=0
   gate_block+=$(printf "%*s%s\n\n" "$c_pad" "" "$credit_line")$'\n'
@@ -160,7 +186,7 @@ while true; do
     echo ""
     printf "%s\n" "  ACCESS GRANTED" | mh_lolcat
     mh_speak_robotic "Access granted"
-    sleep 1.1
+    sleep 1.2
     break
   else
     echo ""
@@ -187,26 +213,29 @@ fi
 
 clear
 
-banner=$(figlet -f standard "__BANNER_NAME__")
+cols=$(tput cols 2>/dev/null)
+if [ -z "$cols" ] || [ "$cols" -lt 20 ]; then
+  cols="${COLUMNS:-48}"
+fi
+
+banner=$(figlet -f standard -w "$cols" -c "__BANNER_NAME__")
 lines=()
 while IFS= read -r line; do
   lines+=("$line")
 done <<< "$banner"
 
-max_width=0
-for line in "${lines[@]}"; do
-  (( ${#line} > max_width )) && max_width=${#line}
-done
-
 credit_text="CREATED BY MH MOSHIUR"
 credit_inner=" ${credit_text} "
-remaining=$((max_width - ${#credit_inner}))
+target_w=$(( cols > 40 ? cols - 2 : cols ))
+remaining=$(( target_w - ${#credit_inner} ))
 (( remaining < 4 )) && remaining=4
-left_eq=$((remaining / 2))
-right_eq=$((remaining - left_eq))
+left_eq=$(( remaining / 2 ))
+right_eq=$(( remaining - left_eq ))
 
 credit_line="$(printf '=%.0s' $(seq 1 "$left_eq"))${credit_inner}$(printf '=%.0s' $(seq 1 "$right_eq"))"
-lines+=("$credit_line")
+c_pad=$(( (cols - ${#credit_line}) / 2 ))
+(( c_pad < 0 )) && c_pad=0
+lines+=("$(printf "%*s%s" "$c_pad" "" "$credit_line")")
 
 seed=$(( (RANDOM % 250) + 1 ))
 total=${#lines[@]}
@@ -233,4 +262,4 @@ sed -i "s|__USER_NAME__|${safe_user}|g" "$HOME/.bashrc"
 
 echo ""
 echo "Setup complete!" | lolcat -f 2>/dev/null || echo "Setup complete!"
-echo "Type 'exit' and reopen Termux to test Cyber Gate + Banner."
+echo "Type 'exit' and reopen Termux to test Auto-Fit Banner + Voice Login."
