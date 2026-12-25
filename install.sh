@@ -2,6 +2,10 @@
 
 clear
 
+echo "pkg install termux-api "
+
+clear
+
 seed=$(( (RANDOM % 250) + 1 ))
 figlet -f standard "MH BANNER" | lolcat -f -S "$seed" 2>/dev/null || figlet -f standard "MH BANNER"
 echo ""
@@ -62,6 +66,7 @@ trap '' INT TSTP
 
 REQ_USER="__LOGIN_USER__"
 REQ_HASH="__PASS_HASH__"
+LOGIN_SEED=$(( (RANDOM % 250) + 1 ))
 
 mh_read_pass_star() {
   local prompt="$1"
@@ -87,23 +92,33 @@ mh_read_pass_star() {
   printf -v "$var_name" "%s" "$pass"
 }
 
+mh_speak_robotic() {
+  local text="$1"
+  if command -v termux-tts-speak >/dev/null 2>&1; then
+    termux-tts-speak -p 0.55 -r 0.85 "$text" >/dev/null 2>&1 &
+  elif command -v espeak-ng >/dev/null 2>&1; then
+    espeak-ng -v en-us -p 25 -s 125 "$text" >/dev/null 2>&1 &
+  elif command -v espeak >/dev/null 2>&1; then
+    espeak -v en-us -p 25 -s 125 "$text" >/dev/null 2>&1 &
+  fi
+}
+
+mh_lolcat() {
+  lolcat -f -S "$LOGIN_SEED" 2>/dev/null || cat
+}
+
 mh_show_logo() {
   clear
   local cols="${COLUMNS:-$(tput cols 2>/dev/null || echo 48)}"
-
-  local c_border="\e[1;36m"
-  local c_core="\e[1;32m"
-  local c_eq="\e[1;33m"
-  local c_txt="\e[1;35m"
-  local c_rst="\e[0m"
+  local gate_block=""
 
   local logo_lines=(
     "+=========================+"
     "|   [ MH // CYBERNET ]    |"
     "|     .---.  .---.        |"
-    "|    /      \/     \\       |"
+    "|    /     \\/     \\       |"
     "|    |  [ROOT-GATE] |       |"
-    "|    \\     /\      /       |"
+    "|    \\     /\\     /       |"
     "|     '---'  '---'        |"
     "|   LOCKDOWN PROTOCOL     |"
     "+=========================+"
@@ -112,26 +127,30 @@ mh_show_logo() {
   for line in "${logo_lines[@]}"; do
     local pad=$(( (cols - ${#line}) / 2 ))
     (( pad < 0 )) && pad=0
-    printf "%*s${c_border}%s${c_rst}\n" "$pad" "" "$line"
+    gate_block+=$(printf "%*s%s\n" "$pad" "" "$line")$'\n'
   done
 
-  echo ""
+  gate_block+=$'\n'
 
   local credit="CREATED BY MH MOSHIUR"
   local credit_line="====== ${credit} ======"
   local c_pad=$(( (cols - ${#credit_line}) / 2 ))
   (( c_pad < 0 )) && c_pad=0
-  printf "%*s${c_eq}%s${c_rst}\n\n" "$c_pad" "" "$credit_line"
+  gate_block+=$(printf "%*s%s\n\n" "$c_pad" "" "$credit_line")$'\n'
 
   local msg="[ PLEASE LOGIN FIRST ]"
   local m_pad=$(( (cols - ${#msg}) / 2 ))
   (( m_pad < 0 )) && m_pad=0
-  printf "%*s${c_txt}%s${c_rst}\n\n" "$m_pad" "" "$msg"
+  gate_block+=$(printf "%*s%s\n" "$m_pad" "" "$msg")$'\n'
+
+  printf "%s" "$gate_block" | mh_lolcat
+  echo ""
 }
 
 while true; do
   mh_show_logo
-  read -rp "  Username: " in_user
+  printf "%s" "  Username: " | mh_lolcat
+  read -r in_user
   echo ""
   mh_read_pass_star "  Password: " in_pass
 
@@ -139,12 +158,13 @@ while true; do
 
   if [ "$in_user" = "$REQ_USER" ] && [ "$in_hash" = "$REQ_HASH" ]; then
     echo ""
-    echo -e "  \e[1;32mACCESS GRANTED\e[0m"
-    sleep 0.6
+    printf "%s\n" "  ACCESS GRANTED" | mh_lolcat
+    mh_speak_robotic "Access granted"
+    sleep 1.1
     break
   else
     echo ""
-    echo -e "  \e[1;31mACCESS DENIED! Wrong username or password.\e[0m"
+    printf "%s\n" "  ACCESS DENIED! Wrong username or password." | mh_lolcat
     sleep 1.2
   fi
 done
