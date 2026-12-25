@@ -1,11 +1,4 @@
 #!/data/data/com.termux/files/usr/bin/bash
-
-# Install required packages silently
-echo "Installing required packages (figlet, ruby, lolcat)..."
-pkg update -y >/dev/null 2>&1
-pkg install -y figlet ruby >/dev/null 2>&1
-gem install lolcat >/dev/null 2>&1
-
 clear
 
 # Show MH BANNER header
@@ -20,6 +13,8 @@ read -rp "Enter your banner name: " banner_name
 # 2. Ask for PS1 Username
 read -rp "Enter your user name: " user_name
 [ -z "$user_name" ] && user_name="MH MOSHIUR"
+
+clear
 
 # 3. Ask for Login Credentials
 echo ""
