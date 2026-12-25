@@ -1,22 +1,20 @@
 #!/data/data/com.termux/files/usr/bin/bash
+
 clear
 
-# Show MH BANNER header
 seed=$(( (RANDOM % 250) + 1 ))
 figlet -f standard "MH BANNER" | lolcat -f -S "$seed" 2>/dev/null || figlet -f standard "MH BANNER"
 echo ""
 
-# 1. Ask for Banner Name
+# 1. Banner name
 read -rp "Enter your banner name: " banner_name
 [ -z "$banner_name" ] && banner_name="MH MOSHIUR"
 
-# 2. Ask for PS1 Username
+# 2. PS1 username
 read -rp "Enter your user name: " user_name
 [ -z "$user_name" ] && user_name="MH MOSHIUR"
 
-clear
-
-# 3. Ask for Login Credentials
+# 3. Login credentials
 echo ""
 echo "--- Setup Login Lock ---" | lolcat -f 2>/dev/null || echo "--- Setup Login Lock ---"
 read -rp "Set login username: " login_user
@@ -26,49 +24,74 @@ read -rsp "Set login password: " login_pass
 echo ""
 [ -z "$login_pass" ] && login_pass="1234"
 
-# Backup old .bashrc
 if [ -f "$HOME/.bashrc" ]; then
   cp "$HOME/.bashrc" "$HOME/.bashrc.bak"
 fi
 
-# Save SHA-256 hash of password (safer than plain text)
 pass_hash=$(printf "%s" "$login_pass" | sha256sum | awk '{print $1}')
 
-# Create hidden login script (~/.mh_login.sh)
+# Create ~/.mh_login.sh
 cat > "$HOME/.mh_login.sh" << 'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
 
-# Disable Ctrl+C / Ctrl+Z during login
 trap '' INT TSTP
 
 REQ_USER="__LOGIN_USER__"
 REQ_HASH="__PASS_HASH__"
 
-show_skull() {
+mh_center_lines() {
+  local cols="${COLUMNS:-$(tput cols 2>/dev/null || echo 50)}"
+  while IFS= read -r line; do
+    local len=${#line}
+    local pad=$(( (cols - len) / 2 ))
+    (( pad < 0 )) && pad=0
+    printf "%*s%s\n" "$pad" "" "$line"
+  done
+}
+
+mh_show_skull() {
   clear
   local seed=$(( (RANDOM % 250) + 1 ))
-  cat << 'SKULL' | lolcat -f -S "$seed" 2>/dev/null || cat << 'SKULL'
-        .-""""-.
-       /        \
-      /_        _\
-     // \      / \\
-     |\__\    /__/|
-      \    ||    /
-       \        /
-        \  __  /
-         '.__.'
-          |  |
-       ___|  |___
-      /  /    \  \
-     |__|      |__|
+  local cols="${COLUMNS:-$(tput cols 2>/dev/null || echo 50)}"
+
+  local skull
+  skull=$(cat << 'SKULL'
+      ______
+   .-'      '-.
+  /            \
+ |              |
+ |,  .-.  .-.  ,|
+ | )(_o/  \o_)( |
+ |/     /\     \|
+ (_     ^^     _)
+  \__|IIIIII|__/
+   | \IIIIII/ |
+   \          /
+    `--------`
 SKULL
+)
+
+  local credit_text="CREATED BY MH MOSHIUR"
+  local credit_inner=" ${credit_text} "
+  local max_w=$(( cols > 48 ? 48 : cols ))
+  local rem=$(( max_w - ${#credit_inner} ))
+  (( rem < 4 )) && rem=4
+  local left_eq=$(( rem / 2 ))
+  local right_eq=$(( rem - left_eq ))
+  local credit_line
+  credit_line="$(printf '=%.0s' $(seq 1 "$left_eq"))${credit_inner}$(printf '=%.0s' $(seq 1 "$right_eq"))"
+
+  local block
+  block=$(printf "%s\n%s\n" "$(printf "%s\n" "$skull" | mh_center_lines)" "$(printf "%s\n" "$credit_line" | mh_center_lines)")
+
+  printf "%s\n" "$block" | lolcat -f -S "$seed" 2>/dev/null || printf "%s\n" "$block"
   echo ""
-  echo "       [ PLEASE LOGIN FIRST ]" | lolcat -f -S "$seed" 2>/dev/null || echo "       [ PLEASE LOGIN FIRST ]"
+  printf "%s\n" "[ PLEASE LOGIN FIRST ]" | mh_center_lines | lolcat -f -S "$seed" 2>/dev/null || printf "%s\n" "[ PLEASE LOGIN FIRST ]" | mh_center_lines
   echo ""
 }
 
 while true; do
-  show_skull
+  mh_show_skull
   read -rp "  Username: " in_user
   read -rsp "  Password: " in_pass
   echo ""
@@ -87,22 +110,20 @@ while true; do
   fi
 done
 
-# Restore normal Ctrl+C / Ctrl+Z after login
 trap - INT TSTP
 EOF
 
 chmod +x "$HOME/.mh_login.sh"
 
-# Safely inject login username and password hash
 safe_login_user=$(printf '%s\n' "$login_user" | sed 's/[&/\]/\\&/g')
 sed -i "s|__LOGIN_USER__|${safe_login_user}|g" "$HOME/.mh_login.sh"
 sed -i "s|__PASS_HASH__|${pass_hash}|g" "$HOME/.mh_login.sh"
 
-# Generate new ~/.bashrc that runs login first, then banner + PS1
+# Create ~/.bashrc
 cat > "$HOME/.bashrc" << 'EOF'
-# Run Skull Login Gate first
-if [ -f "$HOME/.mh_login.sh" ]; then
-  source "$HOME/.mh_login.sh"
+# Interactive login gate
+if [[ $- == *i* ]] && [ -f "$HOME/.mh_login.sh" ]; then
+  . "$HOME/.mh_login.sh"
 fi
 
 clear
@@ -135,14 +156,16 @@ output=""
 for ((i=0; i<total; i++)); do
   output+="${lines[$i]}"$'\n'
   colored=$(printf "%s" "$output" | lolcat -f -S "$seed" 2>/dev/null || printf "%s" "$output")
-  printf "\033[H\033[J%s" "$colored"
+  printf "\033[H\033[J%s\n" "$colored"
   sleep 0.03
 done
+
+# Guarantee clean gap before PS1
+echo ""
 
 PS1='\[\e[1;38;5;196m\]┌\[\e[1;38;5;202m\]─\[\e[1;38;5;208m\]─\[\e[1;38;5;214m\][\[\e[1;38;5;220m\]__USER_NAME__\[\e[1;38;5;118m\]]\[\e[1;38;5;82m\]-\[\e[1;38;5;48m\][\[\e[1;38;5;51m\]\W\[\e[1;38;5;45m\]]\n\[\e[1;38;5;39m\]└\[\e[1;38;5;33m\]─\[\e[1;38;5;27m\]─\[\e[1;38;5;63m\]>\[\e[1;38;5;99m\]>\[\e[1;38;5;129m\]> \[\e[0m\]'
 EOF
 
-# Safely inject banner name and PS1 username
 safe_banner=$(printf '%s\n' "$banner_name" | sed 's/[&/\]/\\&/g')
 safe_user=$(printf '%s\n' "$user_name" | sed 's/[&/\]/\\&/g')
 
@@ -151,4 +174,4 @@ sed -i "s|__USER_NAME__|${safe_user}|g" "$HOME/.bashrc"
 
 echo ""
 echo "Setup complete!" | lolcat -f 2>/dev/null || echo "Setup complete!"
-echo "Type 'exit' and reopen Termux to see your Skull Login + Banner."
+echo "Type 'exit' and reopen Termux to test Skull Login + Banner."
